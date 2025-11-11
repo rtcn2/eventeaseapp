@@ -1,0 +1,204 @@
+@page "/events"
+@page "/events/{EventId:guid}"
+@using EventEaseApp.Models
+@using EventEaseApp.Shared
+@using Microsoft.AspNetCore.Components.Forms
+
+
+<h3>Events</h3>
+
+<nav class="mb-3">
+    @if (CurrentView == ViewMode.List)
+    {
+        <button class="btn btn-success me-2" @onclick="ShowRegistration">Add Event</button>
+    }
+    @if (CurrentView == ViewMode.Detail)
+    {
+        <button class="btn btn-secondary me-2" @onclick="ShowList">Back to List</button>
+        <button class="btn btn-primary" @onclick="ShowRegistration">Edit</button>
+    }
+    @if (CurrentView == ViewMode.Registration)
+    {
+        <button class="btn btn-secondary" @onclick="ShowList">Cancel</button>
+    }
+</nav>
+
+@if (CurrentView == ViewMode.List)
+{
+    <div class="row">
+        @foreach (var e in EventsList)
+        {
+            <div class="col-md-4 mb-3">
+                <EventCard EventItem="e" OnClick="@(() => ShowDetail(e))" />
+            </div>
+        }
+    </div>
+}
+else if (CurrentView == ViewMode.Detail && SelectedEvent is not null)
+{
+    <div class="card mb-3">
+        <div class="card-body">
+            <h4 class="card-title">@SelectedEvent.Name</h4>
+            <h6 class="card-subtitle mb-2 text-muted">@SelectedEvent.Date.ToString("f")</h6>
+            <p class="card-text">@SelectedEvent.Location</p>
+        </div>
+    </div>
+}
+else if (CurrentView == ViewMode.Registration)
+{
+    <EditForm Model="RegistrationEvent" OnValidSubmit="OnValidSubmit">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="mb-3">
+            <label class="form-label">Name</label>
+            <InputText class="form-control" @bind-Value="RegistrationEvent.Name" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Date</label>
+            <InputDate class="form-control" @bind-Value="RegistrationEvent.Date" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Location</label>
+            <InputText class="form-control" @bind-Value="RegistrationEvent.Location" />
+        </div>
+
+        <button type="submit" class="btn btn-primary">Save</button>
+    </EditForm>
+}
+
+@code {
+    [Parameter]
+    public Guid? EventId { get; set; }
+
+    private enum ViewMode { List, Detail, Registration }
+    private ViewMode CurrentView { get; set; } = ViewMode.List;
+
+    private List<Event> EventsList = new()
+    {
+        new Event { Name = "Community Concert", Date = DateTime.Now.AddDays(7).AddHours(19), Location = "Main Park" },
+        new Event { Name = "Tech Meetup", Date = DateTime.Now.AddDays(14).AddHours(18), Location = "Downtown Co-working" },
+        new Event { Name = "Art Fair", Date = DateTime.Now.AddDays(21).AddHours(10), Location = "Riverfront Plaza" }
+    };
+
+    private Event? SelectedEvent { get; set; }
+    private Event RegistrationEvent { get; set; } = new Event { Date = DateTime.Now };
+    private bool IsEditMode { get; set; } = false;
+
+    protected override void OnParametersSet()
+    {
+        if (EventId.HasValue)
+        {
+            var found = EventsList.FirstOrDefault(ev => ev.Id == EventId.Value);
+            if (found != null)
+            {
+                SelectedEvent = found;
+                CurrentView = ViewMode.Detail;
+            }
+            else
+            {
+                // If not found, fallback to list
+                ShowList();
+            }
+        }
+        else
+        {
+            ShowList();
+        }
+    }
+
+    private void ShowList()
+    {
+        CurrentView = ViewMode.List;
+        SelectedEvent = null;
+        IsEditMode = false;
+        // Navigate to /events
+        if (EventId.HasValue)
+        {
+            NavToList();
+        }
+    }
+
+    private void ShowDetail(Event e)
+    {
+        SelectedEvent = e;
+        CurrentView = ViewMode.Detail;
+        IsEditMode = false;
+        // Navigate to /events/{id}
+        NavToDetail(e.Id);
+    }
+
+    private void ShowRegistration()
+    {
+        if (CurrentView == ViewMode.Detail && SelectedEvent is not null)
+        {
+            // Edit mode: clone selected event
+            RegistrationEvent = new Event
+            {
+                Id = SelectedEvent.Id,
+                Name = SelectedEvent.Name,
+                Date = SelectedEvent.Date,
+                Location = SelectedEvent.Location
+            };
+            IsEditMode = true;
+        }
+        else
+        {
+            // Add mode: new event
+            RegistrationEvent = new Event { Date = DateTime.Now };
+            IsEditMode = false;
+        }
+        CurrentView = ViewMode.Registration;
+    }
+
+    private Task OnValidSubmit()
+    {
+        if (IsEditMode)
+        {
+            // Update existing event
+            var idx = EventsList.FindIndex(ev => ev.Id == RegistrationEvent.Id);
+            if (idx >= 0)
+            {
+                EventsList[idx] = new Event
+                {
+                    Id = RegistrationEvent.Id,
+                    Name = RegistrationEvent.Name,
+                    Date = RegistrationEvent.Date,
+                    Location = RegistrationEvent.Location
+                };
+            }
+        }
+        else
+        {
+            // Add new event
+            var newEvent = new Event
+            {
+                Name = RegistrationEvent.Name,
+                Date = RegistrationEvent.Date,
+                Location = RegistrationEvent.Location
+            };
+            EventsList.Add(newEvent);
+            // After add, go to detail view for new event
+            ShowDetail(newEvent);
+            return Task.CompletedTask;
+        }
+        ShowList();
+        return Task.CompletedTask;
+    }
+
+    [Inject]
+    private NavigationManager Navigation { get; set; } = default!;
+
+    private void NavToDetail(Guid id)
+    {
+        Navigation.NavigateTo($"/events/{id}");
+    }
+    private void NavToList()
+    {
+        Navigation.NavigateTo("/events");
+    }
+}
+
+

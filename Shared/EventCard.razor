@@ -1,0 +1,45 @@
+@using EventEaseApp.Models
+@using Microsoft.AspNetCore.Components
+
+<div class="card h-100" role="button" tabindex="0" @onclick="HandleClick" @onkeydown="HandleKeyDown" style="cursor:pointer">
+    <div class="card-body d-flex flex-column">
+        <h5 class="card-title">@EventItem?.Name</h5>
+        <h6 class="card-subtitle mb-2 text-muted">@FormatDate(EventItem?.Date)</h6>
+        <p class="card-text mt-auto">@EventItem?.Location</p>
+    </div>
+</div>
+
+@code {
+    /// <summary>
+    /// The event to display.
+    /// </summary>
+    [Parameter]
+    public Event? EventItem { get; set; }
+
+    /// <summary>
+    /// Optional callback invoked when the card is clicked (or activated via keyboard).
+    /// </summary>
+    [Parameter]
+    public EventCallback<Event?> OnClick { get; set; }
+
+    private async Task HandleClick()
+    {
+        if (OnClick.HasDelegate)
+        {
+            await OnClick.InvokeAsync(EventItem);
+        }
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" || e.Key == " ")
+        {
+            await HandleClick();
+        }
+    }
+
+    private string FormatDate(DateTime? dt)
+    {
+        return dt.HasValue ? dt.Value.ToString("f") : string.Empty;
+    }
+}

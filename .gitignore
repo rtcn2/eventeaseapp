@@ -1,0 +1,66 @@
+
+# .gitignore for .NET Blazor WebAssembly (BlazorWasm) projects
+# Build results
+[Bb]in/
+[Oo]bj/
+**/bin/
+**/obj/
+**/publish/
+TestResults/
+
+# User-specific files
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.rsuser
+
+# Visual Studio
+.vs/
+.vscode/
+
+# Rider/JetBrains
+.idea/
+*.DotSettings.user
+
+# ASP.NET Scaffolding
+ScaffoldingReadMe.txt
+
+# Others
+*.dbmdl
+*.bak
+*.log
+*.pdb
+*.cache
+*.config
+*.DS_Store
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Node/npm
+node_modules/
+
+# LibMan
+libman.json.cache
+
+# Azure Functions local settings file
+local.settings.json
+
+# dotnet user secrets
+secrets.json
+
+# Mac/Linux swap and system files
+*.swp
+*.swo
+.DS_Store
+
+# dotCover, NCrunch, Coverlet, SonarQube
+*.dotCover
+*.ncrunch*
+coverage*.json
+.sonarqube/
+
+# Mono Auto Generated Files
+mono_crash.*
+

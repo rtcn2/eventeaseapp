@@ -64,3 +64,5 @@ coverage*.json
 # Mono Auto Generated Files
 mono_crash.*
 
+
+.fake

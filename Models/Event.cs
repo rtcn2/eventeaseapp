@@ -16,20 +16,22 @@ namespace EventEaseApp.Models
         /// <summary>
         /// The event's display name.
         /// </summary>
-        [Required]
-        [StringLength(200)]
+        [Required(ErrorMessage = "Event name is required.")]
+        [StringLength(200, ErrorMessage = "Event name must be 200 characters or less.")]
         public string Name { get; set; } = string.Empty;
 
         /// <summary>
         /// The date and time when the event occurs.
         /// </summary>
+        [Required(ErrorMessage = "Event date is required.")]
         [DataType(DataType.DateTime)]
         public DateTime Date { get; set; }
 
         /// <summary>
         /// The location of the event (venue, city, etc.).
         /// </summary>
-        [StringLength(200)]
+        [Required(ErrorMessage = "Location is required.")]
+        [StringLength(200, ErrorMessage = "Location must be 200 characters or less.")]
         public string Location { get; set; } = string.Empty;
     }
 }

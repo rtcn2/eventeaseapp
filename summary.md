@@ -1,0 +1,3 @@
+* Using copilot to assist with activity 1 and 2 was quite straight forward and I was quickly able to get something that was working.
+* Using for activity 3 was not as easy, I was initially happy with the functionality delivered, however when implementing the further steps it became evident that it was seemingly making the functionality worse rather than better.
+* I eventually gave up and reverted to prior test and attempted to implement activity 3 and the additional functionality again. This was eventually achieved, with a number of false starts again.

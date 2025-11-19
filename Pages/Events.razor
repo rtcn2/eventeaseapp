@@ -2,6 +2,7 @@
 @page "/events/{EventId:guid}"
 @using EventEaseApp.Models
 @using EventEaseApp.Shared
+@using EventEaseApp.Services
 @using Microsoft.AspNetCore.Components.Forms
 
 
@@ -39,6 +40,46 @@ else if (CurrentView == ViewMode.Detail && SelectedEvent is not null)
             <h4 class="card-title">@SelectedEvent.Name</h4>
             <h6 class="card-subtitle mb-2 text-muted">@SelectedEvent.Date.ToString("f")</h6>
             <p class="card-text">@SelectedEvent.Location</p>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <h5>Register Attendee</h5>
+            <EditForm Model="AttendeeFormModel" OnValidSubmit="OnAttendeeSubmit">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+                <div class="mb-3">
+                    <label class="form-label">Name</label>
+                    <InputText class="form-control" @bind-Value="AttendeeFormModel.Name" />
+                    <ValidationMessage For="@(() => AttendeeFormModel.Name)" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Email</label>
+                    <InputText class="form-control" @bind-Value="AttendeeFormModel.Email" />
+                    <ValidationMessage For="@(() => AttendeeFormModel.Email)" />
+                </div>
+                <button type="submit" class="btn btn-success">Register</button>
+            </EditForm>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <h5>Attendees</h5>
+            @if (SelectedEvent.Attendees != null && SelectedEvent.Attendees.Count > 0)
+            {
+                <ul>
+                    @foreach (var attendee in SelectedEvent.Attendees)
+                    {
+                        <li>@attendee.Name (@attendee.Email)</li>
+                    }
+                </ul>
+            }
+            else
+            {
+                <p>No attendees registered yet.</p>
+            }
         </div>
     </div>
 
@@ -104,6 +145,31 @@ else if (CurrentView == ViewMode.Registration)
 }
 
 @code {
+    [Inject] private EventDataService DataService { get; set; } = default!;
+    private Attendee AttendeeFormModel { get; set; } = new Attendee();
+    private async Task ResetAttendeeForm()
+    {
+        AttendeeFormModel = new Attendee();
+        await Task.CompletedTask;
+    }
+
+    private async Task OnAttendeeSubmit()
+    {
+        if (SelectedEvent is not null)
+        {
+            if (SelectedEvent.Attendees.Any(a => a.Email.Equals(AttendeeFormModel.Email, StringComparison.OrdinalIgnoreCase)))
+            {
+                return;
+            }
+            SelectedEvent.Attendees.Add(new Attendee
+            {
+                Name = AttendeeFormModel.Name,
+                Email = AttendeeFormModel.Email
+            });
+            await DataService.SaveEventsAsync(EventsList);
+            await ResetAttendeeForm();
+        }
+    }
     private bool ShowDeleteDialog { get; set; } = false;
     [Parameter]
     public Guid? EventId { get; set; }
@@ -111,12 +177,7 @@ else if (CurrentView == ViewMode.Registration)
     private enum ViewMode { List, Detail, Registration }
     private ViewMode CurrentView { get; set; } = ViewMode.List;
 
-    private List<Event> EventsList = new()
-    {
-        new Event { Name = "Community Concert", Date = DateTime.Now.AddDays(7).AddHours(19), Location = "Main Park" },
-        new Event { Name = "Tech Meetup", Date = DateTime.Now.AddDays(14).AddHours(18), Location = "Downtown Co-working" },
-        new Event { Name = "Art Fair", Date = DateTime.Now.AddDays(21).AddHours(10), Location = "Riverfront Plaza" }
-    };
+    private List<Event> EventsList = new();
 
     private Event? SelectedEvent { get; set; }
     private Event RegistrationEvent { get; set; } = new Event { Date = DateTime.Now };
@@ -138,8 +199,25 @@ else if (CurrentView == ViewMode.Registration)
     }
     private bool IsEditMode { get; set; } = false;
 
-    protected override void OnParametersSet()
+    protected override async Task OnInitializedAsync()
     {
+        EventsList = await DataService.LoadEventsAsync();
+        // Fix-up: ensure Attendees is never null
+        foreach (var ev in EventsList)
+        {
+            if (ev.Attendees == null)
+                ev.Attendees = new List<Attendee>();
+        }
+        if (EventsList.Count == 0)
+        {
+            EventsList = new List<Event>
+            {
+                new Event { Name = "Community Concert", Date = DateTime.Now.AddDays(7).AddHours(19), Location = "Main Park" },
+                new Event { Name = "Tech Meetup", Date = DateTime.Now.AddDays(14).AddHours(18), Location = "Downtown Co-working" },
+                new Event { Name = "Art Fair", Date = DateTime.Now.AddDays(21).AddHours(10), Location = "Riverfront Plaza" }
+            };
+            await DataService.SaveEventsAsync(EventsList);
+        }
         if (EventId.HasValue)
         {
             var found = EventsList.FirstOrDefault(ev => ev.Id == EventId.Value);
@@ -150,7 +228,6 @@ else if (CurrentView == ViewMode.Registration)
             }
             else
             {
-                // Show not found message
                 SelectedEvent = null;
                 CurrentView = ViewMode.Detail;
             }
@@ -205,11 +282,10 @@ else if (CurrentView == ViewMode.Registration)
         CurrentView = ViewMode.Registration;
     }
 
-    private Task OnValidSubmit()
+    private async Task OnValidSubmit()
     {
         if (IsEditMode)
         {
-            // Update existing event
             var idx = EventsList.FindIndex(ev => ev.Id == RegistrationEvent.Id);
             if (idx >= 0)
             {
@@ -218,13 +294,14 @@ else if (CurrentView == ViewMode.Registration)
                     Id = RegistrationEvent.Id,
                     Name = RegistrationEvent.Name,
                     Date = RegistrationEvent.Date,
-                    Location = RegistrationEvent.Location
+                    Location = RegistrationEvent.Location,
+                    Attendees = RegistrationEvent.Attendees
                 };
+                await DataService.SaveEventsAsync(EventsList);
             }
         }
         else
         {
-            // Add new event
             var newEvent = new Event
             {
                 Name = RegistrationEvent.Name,
@@ -232,12 +309,12 @@ else if (CurrentView == ViewMode.Registration)
                 Location = RegistrationEvent.Location
             };
             EventsList.Add(newEvent);
-            // After add, go to detail view for new event
+            await DataService.SaveEventsAsync(EventsList);
             ShowDetail(newEvent);
-            return Task.CompletedTask;
+            return;
         }
+        await DataService.SaveEventsAsync(EventsList);
         ShowList();
-        return Task.CompletedTask;
     }
 
     [Inject]
@@ -262,13 +339,13 @@ else if (CurrentView == ViewMode.Registration)
         ShowDeleteDialog = false;
     }
 
-    private void ConfirmDelete()
+    private async Task ConfirmDelete()
     {
         if (SelectedEvent is not null)
         {
             var id = SelectedEvent.Id;
-            // Remove the event and clear selection
             EventsList.RemoveAll(ev => ev.Id == id);
+            await DataService.SaveEventsAsync(EventsList);
             ShowDeleteDialog = false;
             ShowList();
         }

@@ -1,0 +1,134 @@
+@page "/attendees-admin"
+@using EventEaseApp.Models
+@using EventEaseApp.Services
+@inject EventDataService DataService
+
+<h3>Attendee Administration</h3>
+
+@if (AllAttendees.Count == 0)
+{
+    <p>No attendees registered for any event.</p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Event</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var entry in AllAttendees)
+            {
+                <tr>
+                    <td>
+                        @if (EditAttendeeId == entry.Attendee.Id)
+                        {
+                            <InputText @bind-Value="EditAttendeeModel.Name" class="form-control" />
+                        }
+                        else
+                        {
+                            @entry.Attendee.Name
+                        }
+                    </td>
+                    <td>
+                        @if (EditAttendeeId == entry.Attendee.Id)
+                        {
+                            <InputText @bind-Value="EditAttendeeModel.Email" class="form-control" />
+                        }
+                        else
+                        {
+                            @entry.Attendee.Email
+                        }
+                    </td>
+                    <td>@entry.Event.Name</td>
+                    <td>
+                        @if (EditAttendeeId == entry.Attendee.Id)
+                        {
+                            <button class="btn btn-success btn-sm me-1" @onclick="() => SaveEdit(entry.Event, entry.Attendee)">Save</button>
+                            <button class="btn btn-secondary btn-sm" @onclick="CancelEdit">Cancel</button>
+                        }
+                        else
+                        {
+                            <button class="btn btn-primary btn-sm me-1" @onclick="() => StartEdit(entry.Attendee)">Edit</button>
+                            <button class="btn btn-danger btn-sm" @onclick="() => DeleteAttendee(entry.Event, entry.Attendee)">Delete</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private class AttendeeEntry
+    {
+        public Event Event { get; set; } = default!;
+        public Attendee Attendee { get; set; } = default!;
+    }
+
+    private List<AttendeeEntry> AllAttendees = new();
+    private Guid? EditAttendeeId = null;
+    private Attendee EditAttendeeModel = new Attendee();
+
+
+    [CascadingParameter] public List<Event>? EventsList { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var events = await DataService.LoadEventsAsync();
+        EventsList = events;
+        LoadAttendees();
+    }
+
+    private void LoadAttendees()
+    {
+        AllAttendees.Clear();
+        var events = EventsList ?? new List<Event>();
+        foreach (var ev in events)
+        {
+            foreach (var att in ev.Attendees)
+            {
+                AllAttendees.Add(new AttendeeEntry { Event = ev, Attendee = att });
+            }
+        }
+    }
+
+    private void StartEdit(Attendee attendee)
+    {
+        EditAttendeeId = attendee.Id;
+        EditAttendeeModel = new Attendee { Id = attendee.Id, Name = attendee.Name, Email = attendee.Email };
+    }
+
+    private void CancelEdit()
+    {
+        EditAttendeeId = null;
+        EditAttendeeModel = new Attendee();
+    }
+
+    private async Task SaveAndReload()
+    {
+        if (EventsList != null)
+            await DataService.SaveEventsAsync(EventsList);
+        LoadAttendees();
+        StateHasChanged();
+    }
+
+    private void SaveEdit(Event ev, Attendee attendee)
+    {
+        attendee.Name = EditAttendeeModel.Name;
+        attendee.Email = EditAttendeeModel.Email;
+        EditAttendeeId = null;
+        EditAttendeeModel = new Attendee();
+        _ = SaveAndReload();
+    }
+
+    private void DeleteAttendee(Event ev, Attendee attendee)
+    {
+        ev.Attendees.Remove(attendee);
+        _ = SaveAndReload();
+    }
+}

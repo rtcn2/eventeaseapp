@@ -6,6 +6,7 @@ namespace EventEaseApp.Models
     /// <summary>
     /// Represents an event with a name, date and location.
     /// </summary>
+    using System.Collections.Generic;
     public class Event
     {
         /// <summary>
@@ -33,5 +34,10 @@ namespace EventEaseApp.Models
         [Required(ErrorMessage = "Location is required.")]
         [StringLength(200, ErrorMessage = "Location must be 200 characters or less.")]
         public string Location { get; set; } = string.Empty;
+
+        /// <summary>
+        /// List of attendees for this event.
+        /// </summary>
+        public List<Attendee> Attendees { get; set; } = new();
     }
 }
